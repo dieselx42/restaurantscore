@@ -120,6 +120,7 @@ export interface ScanResultMeta {
     /** Absolute URL of the homepage's og:image (share image), if any. */
     ogImage?: string;
     findings: Partial<Record<CategoryKey, CrawlFinding[]>>;
+    socialLinks?: { name: string; url: string }[];
     providers?: { name: string; type: "direct" | "marketplace" }[];
     pagesCrawled?: number;
   };

@@ -240,6 +240,98 @@ function ScannedTargetPanel({
   );
 }
 
+/** Social Presence — a separate 0–100 score from what the crawl already sees. */
+const SOCIAL_EXPECTED = ["Instagram", "Facebook", "TikTok", "YouTube", "Yelp"];
+
+function SocialPresencePanel({
+  socialLinks,
+  shareImage,
+  business,
+}: {
+  socialLinks?: { name: string; url: string }[];
+  shareImage?: string;
+  business?: ScanResultMeta["businessProfile"];
+}) {
+  const present = socialLinks ?? [];
+  const presentNames = new Set(present.map((s) => s.name));
+  const missing = SOCIAL_EXPECTED.filter((n) => !presentNames.has(n));
+
+  // Platform coverage (50): share of the expected platforms that are linked.
+  const coverage =
+    present.filter((s) => SOCIAL_EXPECTED.includes(s.name)).length /
+    SOCIAL_EXPECTED.length;
+  // Share-card health (30): does the homepage set a share image?
+  const shareOk = Boolean(shareImage);
+  // Google presence (20): a matched Google listing with reviews.
+  const matched = business?.source === "dataforseo" ? business : undefined;
+  const googleOk = Boolean(matched && (matched.metrics.reviews ?? 0) > 0);
+
+  const score = Math.round(coverage * 50 + (shareOk ? 30 : 0) + (googleOk ? 20 : 0));
+
+  return (
+    <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold text-ink">
+        Social presence
+        <LiveBadge label="Live site scan" tone="blue" />
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+          Not part of your score
+        </span>
+      </h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        How easy it is for guests to find and share you beyond your website —
+        scored out of 100, separate from your main score.
+      </p>
+
+      <div className="mt-4 grid gap-5 sm:grid-cols-[auto,1fr] sm:items-center">
+        <ScoreDial score={score} max={100} />
+        <div className="text-sm">
+          <div className="font-semibold text-ink">Linked accounts</div>
+          {present.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {present.map((s) => (
+                <a
+                  key={s.name}
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 hover:underline"
+                >
+                  ✓ {s.name}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-ink-soft">
+              No social links found on your homepage.
+            </p>
+          )}
+
+          {missing.length > 0 ? (
+            <div className="mt-3">
+              <div className="font-semibold text-ink">Add links to</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {missing.map((n) => (
+                  <span
+                    key={n}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-400"
+                  >
+                    — {n}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <ul className="mt-3 space-y-1 text-xs text-ink-soft">
+            <li>{shareOk ? "✓" : "—"} Share image set for link previews</li>
+            <li>{googleOk ? "✓" : "—"} Google listing with reviews</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** "pizza restaurant" -> "pizza restaurants", "bakery" -> "bakeries". */
 function pluralize(label: string): string {
   if (/s$/.test(label)) return label;
@@ -678,6 +770,13 @@ export function ResultsView({
             rating={meta.businessProfile?.metrics.rating}
           />
         ) : null}
+
+        {/* Social presence — separate 0–100 score from the crawl */}
+        <SocialPresencePanel
+          socialLinks={meta?.crawl?.socialLinks}
+          shareImage={meta?.crawl?.ogImage}
+          business={meta?.businessProfile}
+        />
 
         {/* Delivery-app commissions: only when the scan saw orders going to apps
             and none of the restaurant's own, and only the owner's own figure
