@@ -107,6 +107,8 @@ export interface CrawlScan {
   findings: Partial<Record<CategoryKey, CrawlFinding[]>>;
   source: "crawl" | "unavailable";
   error?: string;
+  /** Absolute URL of the homepage's og:image (share image), if the page sets one. */
+  ogImage?: string;
   /** Ordering providers detected across the crawled pages. */
   providers?: DetectedProvider[];
   /** How many pages were fetched (homepage + subpages). */
@@ -381,7 +383,16 @@ function analyze(
   const imageCount = $("img").length;
   const hasMetaDescription =
     ($('meta[name="description"]').attr("content") ?? "").trim().length > 0;
-  const hasOgImage = $('meta[property="og:image"]').length > 0;
+  const ogImageRaw = $('meta[property="og:image"]').attr("content")?.trim();
+  let ogImage: string | undefined;
+  if (ogImageRaw) {
+    try {
+      ogImage = new URL(ogImageRaw, websiteUrl).toString();
+    } catch {
+      ogImage = undefined;
+    }
+  }
+  const hasOgImage = Boolean(ogImage);
   const hasSocial = linkMatches(/instagram\.com|facebook\.com|tiktok\.com/);
   const hasSchema = $('script[type="application/ld+json"]')
     .toArray()
@@ -474,6 +485,7 @@ function analyze(
 
   return {
     signals,
+    ogImage,
     findings,
     source: "crawl",
     providers: detected,

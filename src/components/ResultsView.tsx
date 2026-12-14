@@ -159,31 +159,42 @@ function LiveBadge({
   );
 }
 
-/** Confirms what we scanned: a homepage screenshot + the matched Google listing. */
+/** Confirms what we scanned: the site's share image (or a homepage screenshot) + the matched Google listing. */
 function ScannedTargetPanel({
   websiteUrl,
   businessName,
   business,
+  shareImage,
 }: {
   websiteUrl: string;
   businessName?: string;
   business?: ScanResultMeta["businessProfile"];
+  shareImage?: string;
 }) {
+  // Prefer the site's own share image (og:image) — a clean, branded graphic — and
+  // fall back to the live screenshot only when the page sets no share image (or it fails to load).
+  const [useShare, setUseShare] = useState(Boolean(shareImage));
   const [imgOk, setImgOk] = useState(true);
   const matched = business?.source === "dataforseo" ? business : undefined;
+
+  const showImg = useShare || imgOk;
+  const imgSrc = useShare && shareImage ? shareImage : `${SCREENSHOT_BASE}${websiteUrl}`;
 
   return (
     <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="text-lg font-bold text-ink">What we scanned</h2>
       <div className="mt-4 grid gap-5 sm:grid-cols-[220px,1fr] sm:items-center">
-        {imgOk ? (
+        {showImg ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={`${SCREENSHOT_BASE}${websiteUrl}`}
-            alt={`Screenshot of ${websiteUrl}`}
+            src={imgSrc}
+            alt={`${useShare && shareImage ? "Share image for" : "Screenshot of"} ${websiteUrl}`}
             className="w-full rounded-lg border border-slate-200"
             loading="lazy"
-            onError={() => setImgOk(false)}
+            onError={() => {
+              if (useShare) setUseShare(false);
+              else setImgOk(false);
+            }}
           />
         ) : (
           <div className="flex aspect-[5/4] w-full items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-xs text-ink-muted">
@@ -652,11 +663,12 @@ export function ResultsView({
           </div>
         </div>
 
-        {/* What we scanned — screenshot + matched Google listing */}
+        {/* What we scanned — share image + matched Google listing */}
         <ScannedTargetPanel
           websiteUrl={websiteUrl}
           businessName={businessName}
           business={meta?.businessProfile}
+          shareImage={meta?.crawl?.ogImage}
         />
 
         {/* Competitor benchmarking */}

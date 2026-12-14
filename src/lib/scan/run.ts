@@ -216,6 +216,7 @@ export async function runScanPipeline(
     crawl: {
       source: crawl.source,
       error: crawl.error,
+      ogImage: crawl.ogImage,
       findings: crawl.findings,
       providers: crawl.providers,
       pagesCrawled: crawl.pagesCrawled,
