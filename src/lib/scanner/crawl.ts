@@ -107,6 +107,10 @@ export interface CrawlScan {
   findings: Partial<Record<CategoryKey, CrawlFinding[]>>;
   source: "crawl" | "unavailable";
   error?: string;
+  /** Absolute URL of the homepage's og:image (share image), if the page sets one. */
+  ogImage?: string;
+  /** Social/review profiles linked from the crawled pages (platform + URL). */
+  socialLinks?: { name: string; url: string }[];
   /** Ordering providers detected across the crawled pages. */
   providers?: DetectedProvider[];
   /** How many pages were fetched (homepage + subpages). */
@@ -381,8 +385,31 @@ function analyze(
   const imageCount = $("img").length;
   const hasMetaDescription =
     ($('meta[name="description"]').attr("content") ?? "").trim().length > 0;
-  const hasOgImage = $('meta[property="og:image"]').length > 0;
-  const hasSocial = linkMatches(/instagram\.com|facebook\.com|tiktok\.com/);
+  const ogImageRaw = $('meta[property="og:image"]').attr("content")?.trim();
+  let ogImage: string | undefined;
+  if (ogImageRaw) {
+    try {
+      ogImage = new URL(ogImageRaw, websiteUrl).toString();
+    } catch {
+      ogImage = undefined;
+    }
+  }
+  const hasOgImage = Boolean(ogImage);
+  const SOCIAL_PLATFORMS: { name: string; domains: string[] }[] = [
+    { name: "Instagram", domains: ["instagram.com"] },
+    { name: "Facebook", domains: ["facebook.com", "fb.com"] },
+    { name: "TikTok", domains: ["tiktok.com"] },
+    { name: "YouTube", domains: ["youtube.com", "youtu.be"] },
+    { name: "X", domains: ["twitter.com", "x.com"] },
+    { name: "Yelp", domains: ["yelp.com"] },
+  ];
+  const socialLinks = SOCIAL_PLATFORMS.flatMap((p) => {
+    const link = links.find((l) =>
+      p.domains.some((d) => domainRegex(d).test(l.href)),
+    );
+    return link ? [{ name: p.name, url: link.href }] : [];
+  });
+  const hasSocial = socialLinks.length > 0;
   const hasSchema = $('script[type="application/ld+json"]')
     .toArray()
     .some((el) => jsonLdHasFoodType($(el).text()));
@@ -474,9 +501,11 @@ function analyze(
 
   return {
     signals,
+    ogImage,
     findings,
     source: "crawl",
     providers: detected,
+    socialLinks,
     pagesCrawled: 1 + subHtmls.length,
     unmeasured,
   };
